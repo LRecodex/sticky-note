@@ -14,7 +14,8 @@ let managerWindow = null;
 let tray = null;
 let isQuitting = false;
 
-// Minimal colour map for styling HTML exports (mirrors renderer/common/theme.js).
+// Minimal colour map for styling HTML exports (mirrors renderer/common/theme.js)
+// and for setting each note window's solid background colour.
 const NOTE_PALETTE = {
   yellow: { paper: '#FFF7C4', ink: '#4a3f00' },
   green: { paper: '#D9F5E0', ink: '#0f3d1e' },
@@ -25,6 +26,16 @@ const NOTE_PALETTE = {
   gray: { paper: '#E6E9EF', ink: '#20242b' },
   charcoal: { paper: '#2b2f36', ink: '#e8eaed' },
 };
+
+function paperHex(color) {
+  return (NOTE_PALETTE[color] || NOTE_PALETTE.yellow).paper;
+}
+
+// Background for the settings / manager chrome, matching the active theme so the
+// window paints instantly with no white flash.
+function chromeBg() {
+  return nativeTheme.shouldUseDarkColors ? '#1c1f24' : '#f4f5f7';
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -146,13 +157,13 @@ function createNoteWindow(note) {
     minWidth: 200,
     minHeight: 160,
     frame: false,
-    transparent: true,
+    transparent: false,
     resizable: true,
     show: false,
     skipTaskbar: false,
     alwaysOnTop: !!note.pinned,
     hasShadow: true,
-    backgroundColor: '#00000000',
+    backgroundColor: paperHex(note.color),
     icon: getAppIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -224,10 +235,10 @@ function openSettingsWindow() {
     minHeight: 500,
     title: 'Sticky Notes — Settings',
     frame: false,
-    transparent: true,
+    transparent: false,
     resizable: true,
     show: false,
-    backgroundColor: '#00000000',
+    backgroundColor: chromeBg(),
     icon: getAppIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -256,10 +267,10 @@ function openManagerWindow() {
     minHeight: 420,
     title: 'Sticky Notes — All Notes',
     frame: false,
-    transparent: true,
+    transparent: false,
     resizable: true,
     show: false,
-    backgroundColor: '#00000000',
+    backgroundColor: chromeBg(),
     icon: getAppIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -386,6 +397,10 @@ ipcMain.handle('note:open', (_e, id) => {
 });
 ipcMain.handle('note:update', (_e, id, patch) => {
   const updated = store.updateNote(id, patch);
+  if (patch && patch.color) {
+    const w = noteWindows.get(id);
+    if (w && !w.isDestroyed()) w.setBackgroundColor(paperHex(patch.color));
+  }
   broadcastNotesChanged();
   return updated;
 });

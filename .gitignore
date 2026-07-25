@@ -6,3 +6,6 @@ build/icon.ico
 build/icon.png
 *.log
 .DS_Store
+
+# temp screenshot scratch files
+_shot_*.html

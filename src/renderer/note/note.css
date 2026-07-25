@@ -12,10 +12,13 @@
 
 * { box-sizing: border-box; }
 
+/* The `hidden` attribute must always win, even over display:flex/grid rules. */
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   height: 100%;
-  background: transparent;
+  background: var(--paper);
   overflow: hidden;
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   -webkit-user-select: none;
@@ -29,8 +32,6 @@ html, body {
   height: 100vh;
   background: var(--paper);
   color: var(--ink);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow), inset 0 0 0 1px var(--border);
   overflow: hidden;
 }
 

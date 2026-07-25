@@ -1,6 +1,6 @@
 {
   "name": "sticky-notes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Professional sticky notes for Windows with a rich text editor, themes and auto-start.",
   "main": "src/main/main.js",
   "author": "",

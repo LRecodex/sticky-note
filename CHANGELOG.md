@@ -2,6 +2,22 @@
 
 All notable changes to Sticky Notes are documented here.
 
+## 1.0.1 — 2026-07-25
+
+### Fixed
+- **First-open rendering bug**: on launch a note showed a dark overlay, a stray
+  white box, and the colour/context menus already open. Root cause was the CSS
+  `display` rules overriding the `hidden` attribute; the `hidden` attribute now
+  always wins. Notes now open clean and smooth.
+- Switched note / settings / manager windows to **opaque backgrounds** (from
+  transparent) to eliminate compositing artifacts and muddy colours on Windows;
+  each note window now paints its paper colour instantly with no white flash.
+
+### Changed
+- **New modern app icon** — a stacked, anti-aliased sticky-notes glyph
+  (coral + gradient-yellow with text lines), generated from code.
+- README now includes the app icon and real UI screenshots.
+
 ## 1.0.0 — 2026-07-25
 
 First public release. A professional sticky-notes app for Windows built with
