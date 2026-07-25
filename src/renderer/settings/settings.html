@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>Settings</title>
+  <link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+  <div class="win">
+    <header class="titlebar">
+      <div class="drag">
+        <span class="app-dot"></span>
+        <span class="title">Sticky Notes — Settings</span>
+      </div>
+      <button class="close" id="closeBtn" title="Close">✕</button>
+    </header>
+
+    <main class="content">
+      <!-- Appearance -->
+      <section class="card">
+        <h2>Appearance</h2>
+        <p class="hint">Choose how the app looks.</p>
+        <div class="seg" id="themeSeg">
+          <button data-theme="system">System</button>
+          <button data-theme="light">Light</button>
+          <button data-theme="dark">Dark</button>
+        </div>
+      </section>
+
+      <!-- Default note colour -->
+      <section class="card">
+        <h2>Default note colour</h2>
+        <p class="hint">New notes start with this colour. Each note can be recoloured later.</p>
+        <div class="swatches" id="swatches"></div>
+      </section>
+
+      <!-- Text -->
+      <section class="card">
+        <h2>Text</h2>
+        <div class="row">
+          <label for="fontFamily">Font</label>
+          <select id="fontFamily">
+            <option value="'Segoe UI', system-ui, sans-serif">Segoe UI</option>
+            <option value="Arial, sans-serif">Arial</option>
+            <option value="'Georgia', serif">Georgia</option>
+            <option value="'Times New Roman', serif">Times New Roman</option>
+            <option value="'Cascadia Code', 'Consolas', monospace">Monospace</option>
+            <option value="'Comic Sans MS', cursive">Comic Sans</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="fontSize">Base size</label>
+          <div class="range-wrap">
+            <input type="range" id="fontSize" min="12" max="24" step="1" />
+            <span class="range-val" id="fontSizeVal">15px</span>
+          </div>
+        </div>
+        <div class="row">
+          <label for="opacity">Note opacity</label>
+          <div class="range-wrap">
+            <input type="range" id="opacity" min="50" max="100" step="5" />
+            <span class="range-val" id="opacityVal">100%</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Startup -->
+      <section class="card">
+        <h2>Startup</h2>
+        <label class="toggle">
+          <span>
+            <strong>Start with Windows</strong>
+            <em>Open Sticky Notes automatically when you sign in.</em>
+          </span>
+          <input type="checkbox" id="autoStart" />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle">
+          <span>
+            <strong>Restore notes on startup</strong>
+            <em>Re-open the notes that were showing when you last quit.</em>
+          </span>
+          <input type="checkbox" id="restoreNotes" />
+          <span class="switch"></span>
+        </label>
+      </section>
+
+      <section class="card ghost actions-row">
+        <button class="primary" id="newNoteBtn">＋ New note</button>
+        <button class="secondary" id="managerBtn">🗂 All notes &amp; search</button>
+      </section>
+    </main>
+  </div>
+
+  <script src="../common/theme.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

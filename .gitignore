@@ -1,0 +1,8 @@
+node_modules/
+dist/
+out/
+# generated at build time by scripts/make-icon.js
+build/icon.ico
+build/icon.png
+*.log
+.DS_Store

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>All Notes</title>
+  <link rel="stylesheet" href="manager.css" />
+</head>
+<body>
+  <div class="win">
+    <header class="titlebar">
+      <div class="drag">
+        <span class="app-dot"></span>
+        <span class="title">All Notes</span>
+      </div>
+      <button class="close" id="closeBtn" title="Close">✕</button>
+    </header>
+
+    <div class="toolbar">
+      <div class="search">
+        <span class="search-ico">🔎</span>
+        <input type="text" id="search" placeholder="Search all notes…" autocomplete="off" />
+        <button class="search-clear" id="searchClear" title="Clear" hidden>✕</button>
+      </div>
+      <button class="btn" id="exportBtn" title="Export notes to a file">⬇ Export</button>
+      <button class="btn primary" id="newBtn" title="New note">＋ New</button>
+    </div>
+
+    <div class="count-bar" id="countBar"></div>
+
+    <main class="grid" id="grid"></main>
+
+    <div class="empty" id="empty" hidden>
+      <div class="empty-emoji">🗒️</div>
+      <p id="emptyText">No notes yet.</p>
+    </div>
+  </div>
+
+  <!-- Export modal -->
+  <div class="modal-overlay" id="modalOverlay" hidden>
+    <div class="modal">
+      <h3>Export notes</h3>
+      <label class="field-label">What to export</label>
+      <div class="seg" id="scopeSeg">
+        <button data-scope="filtered" class="active">Search results</button>
+        <button data-scope="all">All notes</button>
+      </div>
+      <label class="field-label">Format</label>
+      <div class="format-list" id="formatList">
+        <label><input type="radio" name="fmt" value="html" checked /> <b>HTML</b> — keeps formatting, images &amp; video</label>
+        <label><input type="radio" name="fmt" value="md" /> <b>Markdown</b> — .md text with basic formatting</label>
+        <label><input type="radio" name="fmt" value="txt" /> <b>Plain text</b> — .txt</label>
+        <label><input type="radio" name="fmt" value="json" /> <b>JSON backup</b> — full data, re-importable</label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="exportCancel">Cancel</button>
+        <button class="btn primary" id="exportGo">Export</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="../common/theme.js"></script>
+  <script src="manager.js"></script>
+</body>
+</html>
