@@ -23,6 +23,7 @@
         <input type="text" id="search" placeholder="Search all notes…" autocomplete="off" />
         <button class="search-clear" id="searchClear" title="Clear" hidden>✕</button>
       </div>
+      <button class="btn" id="importBtn" title="Import a JSON backup">⬆ Import</button>
       <button class="btn" id="exportBtn" title="Export notes to a file">⬇ Export</button>
       <button class="btn primary" id="newBtn" title="New note">＋ New</button>
     </div>
@@ -51,7 +52,7 @@
         <label><input type="radio" name="fmt" value="html" checked /> <b>HTML</b> — keeps formatting, images &amp; video</label>
         <label><input type="radio" name="fmt" value="md" /> <b>Markdown</b> — .md text with basic formatting</label>
         <label><input type="radio" name="fmt" value="txt" /> <b>Plain text</b> — .txt</label>
-        <label><input type="radio" name="fmt" value="json" /> <b>JSON backup</b> — full data, re-importable</label>
+        <label><input type="radio" name="fmt" value="json" /> <b>JSON backup</b> — full data for importing later</label>
       </div>
       <div class="modal-actions">
         <button class="btn" id="exportCancel">Cancel</button>

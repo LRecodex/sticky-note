@@ -15,11 +15,16 @@
         <button class="icon-btn color-dot" id="colorBtn" title="Note colour" aria-label="Note colour"></button>
         <div class="color-menu" id="colorMenu" hidden></div>
       </div>
-      <div class="header-drag" id="dragRegion"></div>
+      <div class="header-drag" id="dragRegion">
+        <span class="save-status" id="saveStatus" aria-live="polite">Saved</span>
+      </div>
       <div class="header-right">
+        <button class="icon-btn" id="toolbarToggle" title="Hide formatting toolbar"
+                aria-label="Toggle formatting toolbar" aria-pressed="false">Aa</button>
         <button class="icon-btn" id="pinBtn" title="Keep on top">📌</button>
         <button class="icon-btn" id="newBtn" title="New note">＋</button>
         <button class="icon-btn" id="moreBtn" title="More">⋯</button>
+        <button class="icon-btn" id="minBtn" title="Minimize" aria-label="Minimize">−</button>
         <button class="icon-btn danger" id="closeBtn" title="Close note">✕</button>
         <div class="more-menu" id="moreMenu" hidden>
           <button data-act="duplicate">Duplicate note</button>

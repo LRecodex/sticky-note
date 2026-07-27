@@ -12,6 +12,7 @@
     empty: $('empty'),
     emptyText: $('emptyText'),
     exportBtn: $('exportBtn'),
+    importBtn: $('importBtn'),
     newBtn: $('newBtn'),
     closeBtn: $('closeBtn'),
     modalOverlay: $('modalOverlay'),
@@ -91,6 +92,9 @@
       const c = window.STICKY.get(n.color);
       const card = document.createElement('div');
       card.className = 'card';
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `Open note: ${text.slice(0, 80) || 'Empty note'}`);
 
       const preview = text
         ? `<div class="preview">${highlight(text, query)}</div>`
@@ -116,6 +120,12 @@
         if (!btn) { window.api.notes.open(n.id); return; }
         e.stopPropagation();
         handleAction(btn.dataset.act, n);
+      });
+      card.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) {
+          e.preventDefault();
+          window.api.notes.open(n.id);
+        }
       });
 
       els.grid.appendChild(card);
@@ -148,11 +158,20 @@
   els.scopeSeg.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    els.scopeSeg.querySelectorAll('button').forEach((x) => x.classList.remove('active'));
+    els.scopeSeg.querySelectorAll('button').forEach((x) => {
+      x.classList.remove('active');
+      x.setAttribute('aria-pressed', 'false');
+    });
     b.classList.add('active');
+    b.setAttribute('aria-pressed', 'true');
   });
 
   els.exportBtn.addEventListener('click', () => openExportModal('all'));
+  els.importBtn.addEventListener('click', async () => {
+    const res = await window.api.importBackup();
+    if (res?.ok) toast(`Imported ${res.count} note(s)`);
+    else if (res?.reason !== 'cancel') toast(`Import failed: ${res?.reason || 'unknown error'}`);
+  });
   els.exportCancel.addEventListener('click', closeExportModal);
   els.modalOverlay.addEventListener('click', (e) => {
     if (e.target === els.modalOverlay) closeExportModal();

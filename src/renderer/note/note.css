@@ -46,7 +46,22 @@ html, body {
   flex: 0 0 auto;
 }
 .header-left, .header-right { display: flex; align-items: center; gap: 2px; position: relative; }
-.header-drag { flex: 1; height: 100%; -webkit-app-region: drag; }
+.header-drag {
+  flex: 1;
+  height: 100%;
+  min-width: 18px;
+  -webkit-app-region: drag;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.save-status {
+  font-size: 10px;
+  opacity: 0;
+  transition: opacity .15s;
+  pointer-events: none;
+}
+.save-status.visible { opacity: .55; }
 
 .icon-btn {
   -webkit-app-region: no-drag;
@@ -92,6 +107,7 @@ html, body {
 }
 .color-menu .swatch {
   width: 26px; height: 26px;
+  padding: 0;
   border-radius: 50%;
   border: 2px solid rgba(0,0,0,0.08);
   cursor: pointer;
@@ -178,6 +194,11 @@ html, body {
   font-size: 12px;
   padding: 0 2px;
   cursor: pointer;
+}
+
+:where(button, select, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .color-pick { position: relative; overflow: hidden; }

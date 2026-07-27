@@ -1,6 +1,6 @@
 {
   "name": "sticky-notes",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Professional sticky notes for Windows with a rich text editor, themes and auto-start.",
   "main": "src/main/main.js",
   "author": "",
@@ -14,8 +14,11 @@
     "dist:all": "npm run make-icon && electron-builder --win nsis portable"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^43.2.0",
+    "electron-builder": "^26.15.3"
+  },
+  "overrides": {
+    "brace-expansion": "5.0.8"
   },
   "build": {
     "appId": "com.sticky.notes",
@@ -36,7 +39,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },

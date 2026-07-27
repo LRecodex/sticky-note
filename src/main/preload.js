@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('api', {
     list: () => ipcRenderer.invoke('notes:list'),
     create: () => ipcRenderer.invoke('note:new'),
     update: (id, patch) => ipcRenderer.invoke('note:update', id, patch),
+    flush: (id, patch) => ipcRenderer.sendSync('note:flush', id, patch),
     delete: (id) => ipcRenderer.invoke('note:delete', id),
     duplicate: (id) => ipcRenderer.invoke('note:duplicate', id),
     open: (id) => ipcRenderer.invoke('note:open', id),
@@ -26,6 +27,7 @@ contextBridge.exposeInMainWorld('api', {
     pick: (kind) => ipcRenderer.invoke('dialog:pickMedia', kind),
   },
   export: (payload) => ipcRenderer.invoke('export:run', payload),
+  importBackup: () => ipcRenderer.invoke('backup:import'),
   openSettings: () => ipcRenderer.invoke('app:openSettings'),
   openManager: () => ipcRenderer.invoke('app:openManager'),
   onSettingsChanged: (cb) =>

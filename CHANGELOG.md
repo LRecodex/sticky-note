@@ -2,6 +2,31 @@
 
 All notable changes to Sticky Notes are documented here.
 
+## 1.1.0 — 2026-07-27
+
+### Added
+- JSON backup import in All Notes.
+- Visible autosave status and a synchronous final save when a note closes.
+- Collapsible formatting toolbar and a native minimize control.
+- Keyboard navigation and focus styling for note cards, colour choices, settings,
+  and dialogs.
+
+### Fixed
+- Style and font-size dropdowns now open and apply formatting correctly.
+- Text and highlight colour pickers no longer have their native click cancelled.
+- Notes can no longer lose the last fraction of a second of edits when closing.
+- Restored note windows are moved back on-screen after monitor/layout changes.
+- A normal app launch always shows All Notes when note restoration is disabled.
+- Pasted rich text, imported content, exported HTML, and external links are
+  sanitized or constrained to safe protocols.
+- Large media files are rejected before they can freeze or excessively inflate
+  the notes database.
+- Settings and note updates are schema-checked before being persisted.
+
+### Changed
+- Upgraded to Electron 43.2 and electron-builder 26.15.3.
+- Dependency audit is clean with zero known vulnerabilities.
+
 ## 1.0.1 — 2026-07-25
 
 ### Fixed
