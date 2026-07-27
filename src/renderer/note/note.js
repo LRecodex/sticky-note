@@ -13,11 +13,15 @@
     colorBtn: document.getElementById('colorBtn'),
     colorMenu: document.getElementById('colorMenu'),
     pinBtn: document.getElementById('pinBtn'),
+    toolbarToggle: document.getElementById('toolbarToggle'),
     newBtn: document.getElementById('newBtn'),
     moreBtn: document.getElementById('moreBtn'),
     moreMenu: document.getElementById('moreMenu'),
     closeBtn: document.getElementById('closeBtn'),
+    minBtn: document.getElementById('minBtn'),
     resizeHandle: document.getElementById('resizeHandle'),
+    toolbar: document.getElementById('toolbar'),
+    saveStatus: document.getElementById('saveStatus'),
   };
 
   let note = await window.api.notes.get(noteId);
@@ -25,6 +29,10 @@
 
   const editor = new window.RichEditor(document);
   editor.setContent(note.contentHTML);
+  if (editor.getContent() !== note.contentHTML) {
+    note.contentHTML = editor.getContent();
+    await window.api.notes.update(noteId, { contentHTML: note.contentHTML });
+  }
 
   // ---- Apply text settings (font family + base size) ---------------------
   function applyTextSettings(s) {
@@ -36,12 +44,47 @@
 
   // ---- Persistence -------------------------------------------------------
   let saveTimer = null;
+  let statusTimer = null;
+  let savedHTML = editor.getContent();
+  let saveVersion = 0;
+
+  function showSaveStatus(text, linger = 0) {
+    clearTimeout(statusTimer);
+    els.saveStatus.textContent = text;
+    els.saveStatus.classList.add('visible');
+    if (linger) {
+      statusTimer = setTimeout(() => els.saveStatus.classList.remove('visible'), linger);
+    }
+  }
+
+  async function saveNow() {
+    clearTimeout(saveTimer);
+    const html = editor.getContent();
+    if (html === savedHTML) {
+      showSaveStatus('Saved', 900);
+      return;
+    }
+    const version = ++saveVersion;
+    showSaveStatus('Saving…');
+    const updated = await window.api.notes.update(noteId, { contentHTML: html });
+    if (updated && version === saveVersion) {
+      savedHTML = html;
+      note.contentHTML = html;
+      showSaveStatus('Saved', 1200);
+    }
+  }
+
   editor.onChange = () => {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      window.api.notes.update(noteId, { contentHTML: editor.getContent() });
-    }, 400);
+    showSaveStatus('Saving…');
+    saveTimer = setTimeout(saveNow, 400);
   };
+
+  window.addEventListener('beforeunload', () => {
+    clearTimeout(saveTimer);
+    const html = editor.getContent();
+    if (html !== savedHTML) window.api.notes.flush(noteId, { contentHTML: html });
+  });
 
   // ---- Colour + theme ----------------------------------------------------
   function applyColor(key) {
@@ -60,11 +103,14 @@
     els.colorMenu.innerHTML = '';
     for (const key of window.STICKY.order) {
       const c = window.STICKY.get(key);
-      const sw = document.createElement('div');
+      const sw = document.createElement('button');
+      sw.type = 'button';
       sw.className = 'swatch' + (key === note.color ? ' active' : '');
       sw.style.background = c.paper;
       sw.style.boxShadow = `inset 0 0 0 8px ${c.header}`;
       sw.title = c.name;
+      sw.setAttribute('aria-label', `${c.name} note colour`);
+      sw.setAttribute('aria-pressed', String(key === note.color));
       sw.onclick = () => {
         note.color = key;
         applyColor(key);
@@ -80,9 +126,11 @@
   function applyPinned(v) {
     note.pinned = v;
     els.pinBtn.classList.toggle('active', v);
+    els.pinBtn.setAttribute('aria-pressed', String(v));
     window.api.window.setPinned(v);
   }
   els.pinBtn.classList.toggle('active', !!note.pinned);
+  els.pinBtn.setAttribute('aria-pressed', String(!!note.pinned));
 
   // ---- Header controls ---------------------------------------------------
   els.colorBtn.onclick = (e) => {
@@ -92,12 +140,22 @@
   };
   els.pinBtn.onclick = () => applyPinned(!note.pinned);
   els.newBtn.onclick = () => window.api.notes.create();
+  els.toolbarToggle.onclick = () => {
+    const hidden = !els.toolbar.hidden;
+    els.toolbar.hidden = hidden;
+    els.toolbarToggle.setAttribute('aria-pressed', String(hidden));
+    els.toolbarToggle.title = hidden ? 'Show formatting toolbar' : 'Hide formatting toolbar';
+  };
   els.moreBtn.onclick = (e) => {
     e.stopPropagation();
     els.colorMenu.hidden = true;
     els.moreMenu.hidden = !els.moreMenu.hidden;
   };
-  els.closeBtn.onclick = () => window.api.window.close();
+  els.minBtn.onclick = () => window.api.window.minimize();
+  els.closeBtn.onclick = async () => {
+    await saveNow();
+    window.api.window.close();
+  };
 
   els.moreMenu.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
@@ -139,7 +197,11 @@
   // ---- Keyboard shortcuts -------------------------------------------------
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); window.api.notes.create(); }
-    if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); window.api.notes.update(noteId, { contentHTML: editor.getContent() }); }
+    if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); }
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      els.toolbarToggle.click();
+    }
   });
 
   // ---- React to settings changes -----------------------------------------

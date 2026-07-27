@@ -25,7 +25,9 @@
   const themeSeg = $('themeSeg');
   function paintTheme() {
     themeSeg.querySelectorAll('button').forEach((b) => {
-      b.classList.toggle('active', b.dataset.theme === settings.theme);
+      const active = b.dataset.theme === settings.theme;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
     });
   }
   themeSeg.addEventListener('click', (e) => {
@@ -42,12 +44,15 @@
     swatches.innerHTML = '';
     for (const key of window.STICKY.order) {
       const c = window.STICKY.get(key);
-      const el = document.createElement('div');
+      const el = document.createElement('button');
+      el.type = 'button';
       el.className = 'swatch' + (key === settings.defaultNoteColor ? ' active' : '');
       el.style.background = c.paper;
       el.style.color = c.ink;
       el.innerHTML = `<span>${c.name}</span>`;
       el.style.boxShadow = `inset 0 22px 0 -8px ${c.header}`;
+      el.setAttribute('aria-label', `${c.name} default note colour`);
+      el.setAttribute('aria-pressed', String(key === settings.defaultNoteColor));
       el.onclick = () => {
         settings.defaultNoteColor = key;
         buildSwatches();

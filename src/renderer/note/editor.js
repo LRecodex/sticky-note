@@ -15,7 +15,7 @@ class RichEditor {
   }
 
   setContent(html) {
-    this.el.innerHTML = html || '';
+    this.el.innerHTML = sanitizeHtml(html || '');
   }
 
   getContent() {
@@ -52,8 +52,10 @@ class RichEditor {
       }
     });
     // Prevent toolbar buttons from stealing selection before click fires.
+    // Native selects must keep their default mousedown behaviour or their
+    // option menus will not open. Their change handlers restore savedRange.
     this.toolbar.addEventListener('mousedown', (e) => {
-      if (e.target.closest('.tb-btn, .tb-select')) e.preventDefault();
+      if (e.target.closest('button.tb-btn')) e.preventDefault();
     });
 
     // Block-style select
@@ -135,6 +137,16 @@ class RichEditor {
       try { on = document.queryCommandState(cmd); } catch (_) {}
       btn.classList.toggle('active', on);
     }
+
+    const block = this.toolbar.querySelector('[data-role="block"]');
+    const node = window.getSelection()?.anchorNode;
+    const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+    const blockElement = element?.closest('p,h1,h2,h3,blockquote,pre');
+    if (blockElement && this.el.contains(blockElement)) block.value = blockElement.tagName;
+
+    const size = String(document.queryCommandValue('fontSize') || '');
+    const sizeSelect = this.toolbar.querySelector('[data-role="fontsize"]');
+    if ([...sizeSelect.options].some((option) => option.value === size)) sizeSelect.value = size;
   }
 
   // ---- Actions -------------------------------------------------------------
@@ -155,13 +167,17 @@ class RichEditor {
   }
 
   async _pickMedia(kind) {
-    const items = await window.api.media.pick(kind);
+    const result = await window.api.media.pick(kind);
+    const items = Array.isArray(result) ? result : (result.items || []);
     for (const it of items) {
       if (kind === 'image') {
         this.insertHTML(`<img src="${it.dataUrl}" alt="${escapeAttr(it.name)}" />`);
       } else {
         this.insertHTML(`<video src="${it.dataUrl}" controls></video>`);
       }
+    }
+    if (result && result.skipped) {
+      alert(`${result.skipped} file(s) were skipped because each attachment must be under ${result.maxMb} MB.`);
     }
   }
 
@@ -174,8 +190,10 @@ class RichEditor {
       ],
       onOk: (v) => {
         if (!v.url) return;
-        const text = v.text || v.url;
-        this.insertHTML(`<a href="${escapeAttr(v.url)}" target="_blank">${escapeHtml(text)}</a>`);
+        const url = normalizeWebUrl(v.url);
+        if (!url) return;
+        const text = v.text || url;
+        this.insertHTML(`<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`);
       },
     });
   }
@@ -192,11 +210,13 @@ class RichEditor {
       },
       onOk: (v) => {
         if (!v.url) return;
-        const embed = toEmbedUrl(v.url);
+        const url = normalizeWebUrl(v.url);
+        if (!url) return;
+        const embed = toEmbedUrl(url);
         if (embed) {
           this.insertHTML(`<iframe src="${escapeAttr(embed)}" allowfullscreen allow="encrypted-media"></iframe>`);
         } else {
-          this.insertHTML(`<video src="${escapeAttr(v.url)}" controls></video>`);
+          this.insertHTML(`<video src="${escapeAttr(url)}" controls></video>`);
         }
       },
     });
@@ -226,7 +246,12 @@ class RichEditor {
       const reader = new FileReader();
       reader.onload = () => this.insertHTML(`<img src="${reader.result}" />`);
       reader.readAsDataURL(imgFile);
+      return;
     }
+    e.preventDefault();
+    const html = e.clipboardData?.getData('text/html');
+    const text = e.clipboardData?.getData('text/plain') || '';
+    this.insertHTML(html ? sanitizeHtml(html) : escapeHtml(text).replace(/\r?\n/g, '<br>'));
   }
 
   _handleDrop(e) {
@@ -252,18 +277,112 @@ class RichEditor {
 function toEmbedUrl(url) {
   try {
     const u = new URL(url);
-    if (u.hostname.includes('youtube.com') && u.searchParams.get('v')) {
+    if ((u.hostname === 'youtube.com' || u.hostname.endsWith('.youtube.com')) &&
+        u.searchParams.get('v')) {
       return `https://www.youtube.com/embed/${u.searchParams.get('v')}`;
     }
     if (u.hostname === 'youtu.be') {
       return `https://www.youtube.com/embed${u.pathname}`;
     }
-    if (u.hostname.includes('vimeo.com')) {
+    if (u.hostname === 'vimeo.com' || u.hostname.endsWith('.vimeo.com')) {
       const id = u.pathname.split('/').filter(Boolean).pop();
       if (id) return `https://player.vimeo.com/video/${id}`;
     }
   } catch (_) {}
   return null;
+}
+
+function normalizeWebUrl(value) {
+  let url = String(value || '').trim();
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
+  try {
+    const parsed = new URL(url);
+    return ['http:', 'https:', 'mailto:'].includes(parsed.protocol) ? parsed.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function sanitizeHtml(html) {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  const allowed = new Set([
+    'P', 'DIV', 'BR', 'H1', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'U', 'S',
+    'STRIKE', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'A', 'IMG',
+    'VIDEO', 'SOURCE', 'IFRAME', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD',
+    'HR', 'SPAN', 'FONT',
+  ]);
+  const removeEntirely = new Set([
+    'SCRIPT', 'STYLE', 'OBJECT', 'EMBED', 'META', 'LINK', 'FORM', 'INPUT',
+    'BUTTON', 'SVG', 'MATH',
+  ]);
+  const safeStyleNames = new Set([
+    'font-weight', 'font-style', 'text-decoration', 'color', 'background-color',
+    'font-size', 'text-align',
+  ]);
+
+  for (const el of [...doc.body.querySelectorAll('*')]) {
+    if (removeEntirely.has(el.tagName)) {
+      el.remove();
+      continue;
+    }
+    if (!allowed.has(el.tagName)) {
+      el.replaceWith(...el.childNodes);
+      continue;
+    }
+
+    const oldStyle = el.getAttribute('style') || '';
+    const oldClass = el.getAttribute('class') || '';
+    const source = el.getAttribute('src') || '';
+    const href = el.getAttribute('href') || '';
+    const alt = el.getAttribute('alt') || '';
+    for (const attr of [...el.attributes]) el.removeAttribute(attr.name);
+
+    if (oldStyle) {
+      const probe = document.createElement('span');
+      probe.setAttribute('style', oldStyle);
+      const safe = [];
+      for (const name of safeStyleNames) {
+        const value = probe.style.getPropertyValue(name);
+        if (value && !/url\s*\(/i.test(value)) safe.push(`${name}:${value}`);
+      }
+      if (safe.length) el.setAttribute('style', safe.join(';'));
+    }
+
+    if (el.tagName === 'UL' && /\bchecklist\b/.test(oldClass)) el.className = 'checklist';
+    if (el.tagName === 'LI' && /\bchecked\b/.test(oldClass)) el.className = 'checked';
+
+    if (el.tagName === 'A' && href) {
+      const url = normalizeWebUrl(href);
+      if (url) {
+        el.href = url;
+        el.target = '_blank';
+        el.rel = 'noopener noreferrer';
+      }
+    }
+    if (['IMG', 'VIDEO', 'SOURCE'].includes(el.tagName) && source && safeMediaUrl(source)) {
+      el.setAttribute('src', source);
+    }
+    if (el.tagName === 'IMG') el.alt = alt;
+    if (el.tagName === 'VIDEO') el.setAttribute('controls', '');
+    if (el.tagName === 'IFRAME' && source) {
+      const embed = toEmbedUrl(source);
+      if (embed) {
+        el.src = embed;
+        el.setAttribute('allowfullscreen', '');
+      }
+    }
+  }
+  return doc.body.innerHTML;
+}
+
+function safeMediaUrl(value) {
+  if (/^data:/i.test(value)) return /^data:(image|video)\//i.test(value);
+  try {
+    const parsed = new URL(value, location.href);
+    return ['https:', 'data:', 'blob:'].includes(parsed.protocol);
+  } catch (_) {
+    return false;
+  }
 }
 
 function escapeHtml(s) {
@@ -321,6 +440,14 @@ function openModal({ title, fields, onOk, extraButton }) {
   actions.appendChild(cancel);
   actions.appendChild(ok);
   modal.appendChild(actions);
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      ok.click();
+    }
+  }, { once: true });
 
   overlay.hidden = false;
   const first = Object.values(inputs)[0];

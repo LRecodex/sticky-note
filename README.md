@@ -40,7 +40,11 @@
   - **Export** a single note, your search results, or all notes to **HTML**
     (keeps formatting/images/video), **Markdown**, **plain text**, or a **JSON**
     backup
+  - **Import JSON backups** without overwriting existing notes
   - Per-note Open / Copy / Delete, updating live as notes change
+- **Reliable autosave** — a visible save indicator and final close-time flush
+  protect the latest edits.
+- **More writing space** — collapse the formatting toolbar with the `Aa` button.
 - **Note colours** — 8 built-in colours, changeable per note.
 - **App theme** — System / Light / Dark, plus font, size and note opacity.
 - **Start with Windows** — launch on sign-in and automatically re-open the notes
@@ -84,8 +88,8 @@ Notes and settings are stored as JSON in your Windows user-data folder:
 - **New note:** the `＋` button on any note, the tray menu, or `Ctrl+N`.
 - **Recolour:** click the coloured dot on a note's header.
 - **Keep on top:** the 📌 button.
-- **All notes / search / export:** open **All Notes** from the tray, a note's
-  `⋯` menu, or Settings — then use the search box or the **Export** button.
+- **All notes / search / backup:** open **All Notes** from the tray, a note's
+  `⋯` menu, or Settings — then use Search, Import, or Export.
 - **Delete:** the `⋯` menu → *Delete note*.
 - **Resize:** drag any window edge, or the grip in the bottom-right corner.
 

@@ -1,7 +1,7 @@
 'use strict';
 
 const {
-  app, BrowserWindow, ipcMain, Tray, Menu, dialog, nativeTheme, screen,
+  app, BrowserWindow, ipcMain, Tray, Menu, dialog, nativeTheme, screen, shell,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -55,6 +55,45 @@ const MIME = {
   mp4: 'video/mp4', webm: 'video/webm', ogg: 'video/ogg',
   mov: 'video/quicktime', m4v: 'video/x-m4v',
 };
+const MAX_MEDIA_BYTES = 15 * 1024 * 1024;
+
+function safeExternalUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return ['http:', 'https:', 'mailto:'].includes(parsed.protocol) ? parsed.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function protectNavigation(win) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    const safe = safeExternalUrl(url);
+    if (safe) shell.openExternal(safe);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault();
+    const safe = safeExternalUrl(url);
+    if (safe) shell.openExternal(safe);
+  });
+}
+
+function fitNoteBounds(bounds = {}) {
+  const width = Math.min(1600, Math.max(200, Number(bounds.width) || 320));
+  const height = Math.min(1200, Math.max(160, Number(bounds.height) || 340));
+  if (!Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)) return { width, height };
+  const display = screen.getDisplayMatching({ x: bounds.x, y: bounds.y, width, height });
+  const area = display.workArea;
+  const fittedWidth = Math.min(width, area.width);
+  const fittedHeight = Math.min(height, area.height);
+  return {
+    x: Math.min(Math.max(bounds.x, area.x), area.x + area.width - fittedWidth),
+    y: Math.min(Math.max(bounds.y, area.y), area.y + area.height - fittedHeight),
+    width: fittedWidth,
+    height: fittedHeight,
+  };
+}
 
 // ---- Export helpers --------------------------------------------------------
 
@@ -109,11 +148,12 @@ function buildHtmlDoc(notes) {
     const when = new Date(n.updatedAt || Date.now()).toLocaleString();
     return `<article style="background:${c.paper};color:${c.ink};border-radius:14px;padding:20px 24px;margin:0 0 22px;box-shadow:0 4px 16px rgba(0,0,0,.12)">
   <div style="font-size:12px;opacity:.6;margin-bottom:8px">${esc(noteTitle(n))} — ${esc(when)}</div>
-  ${n.contentHTML || '<p><em>Empty note</em></p>'}
+  ${sanitizeExportHtml(n.contentHTML) || '<p><em>Empty note</em></p>'}
 </article>`;
   }).join('\n');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; media-src data: https:; frame-src https://www.youtube.com https://player.vimeo.com; style-src 'unsafe-inline'">
 <title>Sticky Notes export</title>
 <style>body{font-family:'Segoe UI',system-ui,sans-serif;background:#eceef2;margin:0;padding:28px;max-width:820px;margin:0 auto}
 img,video{max-width:100%;height:auto;border-radius:8px}table{border-collapse:collapse}td,th{border:1px solid rgba(0,0,0,.2);padding:5px 8px}</style>
@@ -121,6 +161,23 @@ img,video{max-width:100%;height:auto;border-radius:8px}table{border-collapse:col
 <h1 style="font-size:18px;color:#333">Sticky Notes — ${notes.length} note(s)</h1>
 ${sections}
 </body></html>`;
+}
+
+function sanitizeExportHtml(html) {
+  return String(html || '')
+    .replace(/<(script|style|object|embed|form|svg|math)\b[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<(meta|link|input|button)\b[^>]*>/gi, '')
+    .replace(/\s(on\w+|srcdoc)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(href|src)\s*=\s*(["'])([\s\S]*?)\2/gi, (match, name, quote, value) => {
+      if (name.toLowerCase() === 'href') {
+        const safe = safeExternalUrl(value);
+        return safe ? ` href=${quote}${safe}${quote}` : '';
+      }
+      if (/^https:/i.test(value) || /^data:(image|video)\//i.test(value)) {
+        return ` src=${quote}${value}${quote}`;
+      }
+      return '';
+    });
 }
 
 function buildExport(notes, format) {
@@ -148,7 +205,7 @@ function createNoteWindow(note) {
     return w;
   }
 
-  const b = note.bounds || {};
+  const b = fitNoteBounds(note.bounds);
   const win = new BrowserWindow({
     width: b.width || 320,
     height: b.height || 340,
@@ -169,6 +226,7 @@ function createNoteWindow(note) {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
 
@@ -176,6 +234,7 @@ function createNoteWindow(note) {
   win.loadFile(path.join(__dirname, '..', 'renderer', 'note', 'note.html'), {
     query: { id: note.id },
   });
+  protectNavigation(win);
 
   const settings = store.getSettings();
   win.setOpacity(settings.noteOpacity || 1);
@@ -212,8 +271,10 @@ function createNote(overrides = {}) {
   const note = store.createNote({
     color: overrides.color || settings.defaultNoteColor,
     bounds: {
-      x: Math.min(point.x - 30 + jitter, display.workArea.x + display.workArea.width - 340),
-      y: Math.min(point.y - 20 + jitter, display.workArea.y + display.workArea.height - 360),
+      x: Math.max(display.workArea.x,
+        Math.min(point.x - 30 + jitter, display.workArea.x + display.workArea.width - 320)),
+      y: Math.max(display.workArea.y,
+        Math.min(point.y - 20 + jitter, display.workArea.y + display.workArea.height - 340)),
       width: 320,
       height: 340,
     },
@@ -244,11 +305,13 @@ function openSettingsWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
   settingsWindow.loadFile(
     path.join(__dirname, '..', 'renderer', 'settings', 'settings.html')
   );
+  protectNavigation(settingsWindow);
   settingsWindow.once('ready-to-show', () => settingsWindow.show());
   settingsWindow.on('closed', () => { settingsWindow = null; });
   return settingsWindow;
@@ -276,11 +339,13 @@ function openManagerWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
   managerWindow.loadFile(
     path.join(__dirname, '..', 'renderer', 'manager', 'manager.html')
   );
+  protectNavigation(managerWindow);
   managerWindow.once('ready-to-show', () => managerWindow.show());
   managerWindow.on('closed', () => { managerWindow = null; });
   return managerWindow;
@@ -404,6 +469,11 @@ ipcMain.handle('note:update', (_e, id, patch) => {
   broadcastNotesChanged();
   return updated;
 });
+ipcMain.on('note:flush', (e, id, patch) => {
+  const ownId = senderNoteId(e);
+  e.returnValue = ownId && ownId === id ? store.updateNote(id, patch) : null;
+  if (e.returnValue) broadcastNotesChanged();
+});
 ipcMain.handle('note:delete', (_e, id) => {
   store.deleteNote(id);
   const w = noteWindows.get(id);
@@ -477,6 +547,25 @@ ipcMain.handle('export:run', async (e, payload) => {
   }
 });
 
+ipcMain.handle('backup:import', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const res = await dialog.showOpenDialog(win, {
+    properties: ['openFile'],
+    filters: [{ name: 'Sticky Notes backup', extensions: ['json'] }],
+  });
+  if (res.canceled || !res.filePaths[0]) return { ok: false, reason: 'cancel' };
+  try {
+    const stat = fs.statSync(res.filePaths[0]);
+    if (stat.size > 50 * 1024 * 1024) throw new Error('Backup is larger than 50 MB.');
+    const data = JSON.parse(fs.readFileSync(res.filePaths[0], 'utf-8'));
+    const count = store.importNotes(data);
+    broadcastNotesChanged();
+    return { ok: true, count };
+  } catch (err) {
+    return { ok: false, reason: String(err.message || err) };
+  }
+});
+
 ipcMain.handle('dialog:pickMedia', async (e, kind) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const filters = kind === 'video'
@@ -487,16 +576,22 @@ ipcMain.handle('dialog:pickMedia', async (e, kind) => {
     filters,
   });
   if (res.canceled) return [];
-  return res.filePaths.map((fp) => {
+  let skipped = 0;
+  const items = res.filePaths.flatMap((fp) => {
+    if (fs.statSync(fp).size > MAX_MEDIA_BYTES) {
+      skipped++;
+      return [];
+    }
     const buf = fs.readFileSync(fp);
     const ext = path.extname(fp).slice(1).toLowerCase();
     const mime = MIME[ext] || 'application/octet-stream';
-    return {
+    return [{
       name: path.basename(fp),
       mime,
       dataUrl: `data:${mime};base64,${buf.toString('base64')}`,
-    };
+    }];
   });
+  return { items, skipped, maxMb: MAX_MEDIA_BYTES / 1024 / 1024 };
 });
 
 // ---------------------------------------------------------------------------
@@ -508,14 +603,22 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (noteWindows.size === 0) createNote();
-    else for (const w of noteWindows.values()) w.show();
+    if (noteWindows.size === 0) {
+      if (store.getNotes().length) openManagerWindow();
+      else createNote();
+    } else {
+      const windows = [...noteWindows.values()];
+      windows.forEach((w) => w.show());
+      windows[0].focus();
+    }
   });
 
   app.whenReady().then(() => {
     const settings = store.getSettings();
     nativeTheme.themeSource = settings.theme || 'system';
     applyAutoStart(settings);
+    const ses = require('electron').session.defaultSession;
+    ses.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
     buildTray();
 
     const notes = store.getNotes();
@@ -532,8 +635,12 @@ if (!gotLock) {
           '<b>bold</b> text, <i>lists</i>, <u>tables</u>, images and video.</p>' +
           '<ul><li>Click <b>+</b> for a new note</li>' +
           '<li>Click the <b>colour dot</b> to recolour</li>' +
-          '<li>Click the <b>gear</b> to open Settings &amp; enable auto-start</li></ul>',
+          '<li>Click <b>More (⋯)</b> to open Settings &amp; enable auto-start</li></ul>',
       });
+    } else if (!process.argv.includes('--startup')) {
+      // A normal app launch should always show something, even when the user
+      // has intentionally disabled restoring previously open notes.
+      openManagerWindow();
     }
   });
 
